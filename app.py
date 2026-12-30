@@ -21,9 +21,6 @@ app.secret_key = os.environ.get("SECRET_KEY", "spendwise-dev-secret-change-in-pr
 DB_PATH = "database.db"
 
 
-# ---------------------------------------------------------
-# 1. Database Setup (2 Tables: users + expenses)
-# ---------------------------------------------------------
 def get_db():
     """Opens a connection to SQLite and lets us access columns by name."""
     conn = sqlite3.connect(DB_PATH)
@@ -57,9 +54,6 @@ def init_db():
         """)
 
 
-# ---------------------------------------------------------
-# 2. Auth Helper Decorator
-# ---------------------------------------------------------
 def login_required(fn):
     """Blocks access to API routes unless the user is logged in."""
     @wraps(fn)
@@ -70,23 +64,15 @@ def login_required(fn):
     return wrapper
 
 
-# ---------------------------------------------------------
-# 3. Page Routes
-# ---------------------------------------------------------
 @app.route("/")
 def home():
-    """Shows dashboard if logged in, otherwise the login/register page."""
     if "user_id" not in session:
         return render_template("auth.html")
     return render_template("index.html", username=session.get("username", "User"))
 
 
-# ---------------------------------------------------------
-# 4. Authentication API Routes
-# ---------------------------------------------------------
 @app.route("/api/register", methods=["POST"])
 def register():
-    """Creates a new user account with a hashed password."""
     data = request.get_json(silent=True) or {}
     username = (data.get("username") or "").strip().lower()
     password = data.get("password") or ""
@@ -97,7 +83,6 @@ def register():
         return jsonify({"error": "Password must be at least 4 characters."}), 400
 
     password_hash = generate_password_hash(password)
-
     try:
         with get_db() as conn:
             cursor = conn.execute(
@@ -115,7 +100,6 @@ def register():
 
 @app.route("/api/login", methods=["POST"])
 def login():
-    """Checks username + hashed password and starts a session."""
     data = request.get_json(silent=True) or {}
     username = (data.get("username") or "").strip().lower()
     password = data.get("password") or ""
@@ -136,18 +120,13 @@ def login():
 
 @app.route("/logout")
 def logout():
-    """Clears the user's session and sends them back to login."""
     session.clear()
     return redirect(url_for("home"))
 
 
-# ---------------------------------------------------------
-# 5. Expenses API Routes (Filtering, Totals & CSV Export)
-# ---------------------------------------------------------
 @app.route("/api/expenses", methods=["GET"])
 @login_required
 def get_expenses():
-    """Returns the logged-in user's expenses (optionally filtered by category) + total."""
     user_id = session["user_id"]
     category = (request.args.get("category") or "").strip()
 
@@ -196,7 +175,6 @@ def get_expenses():
 @app.route("/api/expenses", methods=["POST"])
 @login_required
 def add_expense():
-    """Validates and saves a new expense for the logged-in user."""
     data = request.get_json(silent=True) or {}
     title = (data.get("title") or "").strip()
     category = (data.get("category") or "Other").strip()
@@ -232,7 +210,6 @@ def add_expense():
 @app.route("/api/expenses/<int:expense_id>", methods=["DELETE"])
 @login_required
 def delete_expense(expense_id):
-    """Deletes an expense only if it belongs to the logged-in user."""
     with get_db() as conn:
         cursor = conn.execute(
             "DELETE FROM expenses WHERE id = ? AND user_id = ?",
@@ -246,7 +223,6 @@ def delete_expense(expense_id):
 @app.route("/api/expenses/export", methods=["GET"])
 @login_required
 def export_csv():
-    """Downloads the logged-in user's expenses as a CSV file."""
     with get_db() as conn:
         rows = conn.execute(
             """SELECT expense_date, title, category, amount
